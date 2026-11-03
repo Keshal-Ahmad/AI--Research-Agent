@@ -1,0 +1,38 @@
+MULTI-AI RESEARCH ASSISTANT ARCHITECTURE & FLOW
+
+1. USER INTERFACE (React Frontend)
+   - The user opens the React web application in their browser.
+   - User inputs a research topic (e.g., "Latest Iran USA News") and clicks "Start Research".
+   - An HTTP POST request is sent to the FastAPI backend at `/api/research` containing the topic.
+
+2. API GATEWAY (FastAPI Backend)
+   - FastAPI receives the request and validates the payload.
+   - It triggers `run_research_pipeline(topic)` from `pipeline.py`.
+
+3. THE AI PIPELINE (LangChain)
+   Step 1: Search Agent
+     - LLM invokes `web_search` tool using Tavily API.
+     - Action: Finds top 3 recent URL links, titles, and snippets.
+     - Saves to `state["search_results"]`.
+
+   Step 2: Reader Agent
+     - Takes the search results and decides which URL is most relevant.
+     - LLM invokes `scrape_web` tool (using BeautifulSoup/Requests).
+     - Action: Extracts up to 500 characters of clean text from the target URL.
+     - Saves to `state["scraped_content"]`.
+
+   Step 3: Writer Chain
+     - Feeds both `search_results` and `scraped_content` into a ChatPromptTemplate.
+     - Action: Drafts a structured report (Intro, Findings, Conclusion, Sources).
+     - Saves to `state["report"]`.
+
+   Step 4: Critic Chain
+     - Feeds the generated report into another ChatPromptTemplate.
+     - Action: Evaluates the report strictly, assigning a score, strengths, and areas to improve.
+     - Saves to `state["feedback"]`.
+
+4. RESPONSE & RENDERING
+   - The pipeline returns the complete `state` dictionary to FastAPI.
+   - FastAPI serializes it to JSON and sends an HTTP 200 response to the React frontend.
+   - The React app updates its state and renders the data across 4 interactive tabs:
+      🔍 Search Results | 📖 Scraped Content | 📝 Final Report | ⭐ Critic Feedback
